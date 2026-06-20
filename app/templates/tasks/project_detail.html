@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}{{ project.name }} — TaskFlow{% endblock %}
+{% block content %}
+
+<!-- HEADER -->
+<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:1.5rem;flex-wrap:wrap;gap:1rem;">
+  <div>
+    <div style="font-size:0.82rem;color:var(--text-muted);margin-bottom:4px;">
+      <a href="{{ url_for('tasks.dashboard') }}" style="color:var(--primary);text-decoration:none;">Dashboard</a> / {{ project.name }}
+    </div>
+    <h2 style="font-size:1.5rem;font-weight:800;">{{ project.name }}</h2>
+    {% if project.description %}
+    <p style="color:var(--text-muted);font-size:0.875rem;margin-top:4px;">{{ project.description }}</p>
+    {% endif %}
+  </div>
+  <div class="btn-group">
+    <a href="{{ url_for('tasks.new_task', project_id=project.id) }}" class="btn btn-primary">+ Add Task</a>
+    <form method="POST" action="{{ url_for('tasks.delete_project', project_id=project.id) }}"
+          onsubmit="return confirm('Delete this project and all its tasks?')">
+      <button type="submit" class="btn btn-danger btn-sm">Delete Project</button>
+    </form>
+  </div>
+</div>
+
+<!-- SUMMARY STATS -->
+{% set summary = project.task_summary() %}
+{% set pct = ((summary.done / summary.total * 100) | int) if summary.total > 0 else 0 %}
+<div class="stat-grid" style="margin-bottom:1.5rem;">
+  <div class="stat-card"><div class="stat-value">{{ summary.total }}</div><div class="stat-label">Total</div></div>
+  <div class="stat-card stat-todo"><div class="stat-value">{{ summary.todo }}</div><div class="stat-label">To Do</div></div>
+  <div class="stat-card stat-inprogress"><div class="stat-value">{{ summary.in_progress }}</div><div class="stat-label">In Progress</div></div>
+  <div class="stat-card stat-done"><div class="stat-value">{{ summary.done }}</div><div class="stat-label">Done</div></div>
+</div>
+<div style="margin-bottom:1.5rem;">
+  <div style="display:flex;justify-content:space-between;font-size:0.8rem;color:var(--text-muted);margin-bottom:6px;">
+    <span>Progress</span><span>{{ pct }}%</span>
+  </div>
+  <div class="progress-bar-wrap" style="height:8px;">
+    <div class="progress-bar" style="width:{{ pct }}%;"></div>
+  </div>
+</div>
+
+<!-- FILTER BAR -->
+<div style="display:flex;gap:1.5rem;flex-wrap:wrap;margin-bottom:1rem;align-items:center;">
+  <div>
+    <span style="font-size:0.78rem;text-transform:uppercase;color:var(--text-muted);font-weight:600;margin-right:8px;">Status:</span>
+    <div class="filter-bar" style="display:inline-flex;">
+      {% for s in ['all','todo','in_progress','done'] %}
+      <a href="?status={{ s }}&priority={{ priority_filter }}"
+         class="{{ 'active' if status_filter == s else '' }}">
+        {{ s.replace('_',' ').title() }}
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+  <div>
+    <span style="font-size:0.78rem;text-transform:uppercase;color:var(--text-muted);font-weight:600;margin-right:8px;">Priority:</span>
+    <div class="filter-bar" style="display:inline-flex;">
+      {% for p in ['all','low','medium','high'] %}
+      <a href="?status={{ status_filter }}&priority={{ p }}"
+         class="{{ 'active' if priority_filter == p else '' }}">
+        {{ p.title() }}
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- TASK TABLE -->
+{% if tasks %}
+<div class="card" style="padding:0;overflow:hidden;">
+  <table class="task-table">
+    <thead>
+      <tr>
+        <th>Task</th><th>Priority</th><th>Assigned To</th>
+        <th>Deadline</th><th>Status</th><th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for task in tasks %}
+      <tr class="{{ 'task-overdue' if task.is_overdue() else '' }}">
+        <td>
+          <span style="font-weight:600;">{{ task.title }}</span>
+          {% if task.description %}<div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;">{{ task.description[:80] }}{% if task.description|length > 80 %}…{% endif %}</div>{% endif %}
+          {% if task.is_overdue() %}<div style="color:var(--danger);font-size:0.72rem;margin-top:2px;">⚠ Overdue</div>{% endif %}
+        </td>
+        <td><span class="badge badge-{{ task.priority }}">{{ task.priority }}</span></td>
+        <td style="color:var(--text-muted);font-size:0.82rem;">
+          {% if task.assignee %}{{ task.assignee.username }}{% else %}—{% endif %}
+        </td>
+        <td style="color:var(--text-muted);font-size:0.82rem;">
+          {{ task.deadline.strftime('%d %b %Y') if task.deadline else '—' }}
+        </td>
+        <td>
+          <form method="POST" action="{{ url_for('tasks.update_task_status', task_id=task.id) }}" style="display:inline;">
+            <select name="status" class="form-control" style="padding:4px 8px;font-size:0.78rem;width:auto;"
+                    onchange="this.form.submit()">
+              {% for s in ['todo','in_progress','done'] %}
+              <option value="{{ s }}" {{ 'selected' if task.status == s else '' }}>
+                {{ s.replace('_',' ').title() }}
+              </option>
+              {% endfor %}
+            </select>
+          </form>
+        </td>
+        <td>
+          <form method="POST" action="{{ url_for('tasks.delete_task', task_id=task.id) }}"
+                onsubmit="return confirm('Delete this task?')" style="display:inline;">
+            <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="card" style="text-align:center;padding:2.5rem;">
+  <p style="color:var(--text-muted);margin-bottom:1rem;">No tasks match your filters.</p>
+  <a href="{{ url_for('tasks.new_task', project_id=project.id) }}" class="btn btn-primary">+ Add First Task</a>
+</div>
+{% endif %}
+
+{% endblock %}

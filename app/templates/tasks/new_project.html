@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}New Project — TaskFlow{% endblock %}
+{% block content %}
+<div class="form-card">
+  <div class="card">
+    <h2 class="form-title">Create New Project</h2>
+    <form method="POST">
+      <div class="form-group">
+        <label>Project Name *</label>
+        <input type="text" name="name" class="form-control" placeholder="e.g. E-Commerce Redesign" required autofocus/>
+      </div>
+      <div class="form-group">
+        <label>Description</label>
+        <textarea name="description" class="form-control" placeholder="What is this project about?"></textarea>
+      </div>
+      <div class="btn-group">
+        <button type="submit" class="btn btn-primary">Create Project</button>
+        <a href="{{ url_for('tasks.dashboard') }}" class="btn btn-outline">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
